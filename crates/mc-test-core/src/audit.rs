@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use tracing::info;
 
+use crate::display::{DisplayConfig, DisplaySession};
 use crate::gradle_launcher::{launch_gradle_instance, GradleLaunchConfig};
 use crate::sandbox::Sandbox;
 
@@ -45,13 +46,18 @@ pub struct AuditReport {
     pub results: Vec<AuditTargetResult>,
 }
 
-/// Default benign Minecraft startup log errors that should not fail a clean boot audit.
-const DEFAULT_IGNORE_PATTERNS: &[&str] = &[
+/// Default benign Minecraft startup log errors (offline dev auth / RenderPearl fallback / first-run files)
+/// that should not fail a clean boot audit.
+pub const DEFAULT_IGNORE_PATTERNS: &[&str] = &[
     r"Failed to load properties from file: server\.properties",
     r"Failed to load white-list:",
     r"Failed to load operators list:",
     r"Failed to load user banlist:",
     r"Failed to load ip banlist:",
+    r"Failed to fetch user properties",
+    r"Failed to fetch Realms feature flags",
+    r"Couldn't connect to realms",
+    r"Failed to create backend OpenGL",
 ];
 
 pub async fn run_audit(opts: &AuditOptions) -> Result<AuditReport> {
@@ -111,9 +117,34 @@ async fn audit_single(
     cfg.startup_timeout = opts.timeout;
     cfg.agent_dir = opts.agent_dir.clone();
     cfg.echo_logs = opts.echo_logs;
-    if side == Role::Client {
+    let _display_session = if side == Role::Client {
         cfg.username = Some("audit_player".into());
-    }
+        let dcfg = DisplayConfig {
+            headed: opts.headed,
+            ..DisplayConfig::default()
+        };
+        match DisplaySession::acquire(&dcfg) {
+            Ok(session) => {
+                cfg.extra_env.extend(session.env_vars().iter().cloned());
+                Some(session)
+            }
+            Err(e) => {
+                return AuditTargetResult {
+                    loader,
+                    side,
+                    passed: false,
+                    duration_ms: started.elapsed().as_millis() as u64,
+                    mixin_audit_ok: false,
+                    mixin_error: None,
+                    loaded_mods: vec![],
+                    unexpected_errors: vec![],
+                    failure_reason: Some(format!("Display setup failed: {e}")),
+                };
+            }
+        }
+    } else {
+        None
+    };
 
     let instance = match launch_gradle_instance(&cfg, &sandbox, "audit").await {
         Ok(inst) => inst,

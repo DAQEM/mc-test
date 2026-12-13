@@ -88,6 +88,8 @@ impl Sandbox {
             }
         } else {
             props.insert("online-mode".into(), "false".into());
+            props.insert("white-list".into(), "false".into());
+            props.insert("enforce-whitelist".into(), "false".into());
             props.insert("level-type".into(), "minecraft\\:flat".into());
             props.insert(
                 "generator-settings".into(),

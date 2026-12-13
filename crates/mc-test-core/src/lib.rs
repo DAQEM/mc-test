@@ -1,15 +1,18 @@
 pub mod agent_builder;
 pub mod audit;
+pub mod display;
 pub mod doctor;
 pub mod gradle_launcher;
 pub mod paths;
 pub mod process;
 pub mod rpc_client;
 pub mod sandbox;
+pub mod topology;
 pub mod watcher;
 
 pub use agent_builder::{build_and_cache_agent, ensure_agent_jar, BuiltAgentJars};
 pub use audit::{run_audit, AuditOptions, AuditReport, AuditTargetResult};
+pub use display::{DisplayConfig, DisplaySession, GpuBackend};
 pub use doctor::{run_doctor, CheckItem, CheckStatus, DoctorReport};
 pub use gradle_launcher::{
     detect_subproject, launch_gradle_instance, GradleLaunchConfig, RunningInstance,
@@ -20,3 +23,4 @@ pub use paths::{
 pub use process::ManagedProcess;
 pub use rpc_client::RpcClient;
 pub use sandbox::{allocate_free_port, generate_rpc_token, Sandbox};
+pub use topology::{RunningClient, TestCluster};

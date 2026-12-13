@@ -7,7 +7,11 @@
     "MinecraftServerMixin",
     "PlayerListMixin"
   ],
-  "client": [],
+  "client": [
+    "client.MinecraftClientMixin",
+    "client.GuiMixin",
+    "client.ChatComponentMixin"
+  ],
   "injectors": {
     "defaultRequire": 1
   }
