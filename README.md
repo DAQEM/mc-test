@@ -35,6 +35,20 @@ cargo run -p mc-test-cli -- run /path/to/MyMod --mode production --junit report.
 
 `mc-test-mcp` exposes `mc_test_doctor`, `mc_test_audit`, `mc_test_run`, and `mc_test_read_artifacts` over stdio JSON-RPC so AI coding agents can run in-game tests and inspect captured logs & failure screenshots directly.
 
+## Antigravity Skills
+
+Workspace skills live in `.agents/skills/`:
+
+- `mc-test-run` — run audits, E2E suites (`gradle_dev` & `production`), visual snapshot checks, and triage failure artifacts.
+- `mc-test-author` — author deterministic YAML scenarios, visual snapshots, multi-client/restart/SQLite tests, and `McTestExtension` Java SPI hooks.
+- `mc-test-dev` — extend `mc-test` (new JSON-RPC methods, `mc-mcp`-verified MC 26.x agent maintenance/porting).
+
+To make these skills available globally across all your Minecraft mod repositories (`ArcLib`, `Knot`, `UILib`, `YAMLConfig`, `Jobs+`, `GriefLogger`, etc.):
+
+```bash
+./scripts/install-antigravity-skills.sh
+```
+
 ## Documentation
 
 - [Control Protocol Spec](docs/protocol.md)
