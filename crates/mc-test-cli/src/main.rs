@@ -1,8 +1,9 @@
 use anyhow::{bail, Result};
 use clap::{Parser, Subcommand};
-use mc_test_core::{run_doctor, CheckStatus};
+use mc_test_core::{build_and_cache_agent, run_audit, run_doctor, AuditOptions, CheckStatus};
 use mc_test_protocol::{Loader, Role};
 use std::path::PathBuf;
+use std::time::Duration;
 use tracing_subscriber::EnvFilter;
 
 #[derive(Parser, Debug)]
@@ -47,6 +48,9 @@ enum Commands {
     Audit {
         /// Path to the target mod repository
         repo: PathBuf,
+        /// Target Minecraft version
+        #[arg(long, default_value = "26.3")]
+        mc: String,
         /// Comma-separated loaders (fabric,neoforge)
         #[arg(long, value_delimiter = ',', default_value = "fabric,neoforge")]
         loaders: Vec<Loader>,
@@ -59,6 +63,12 @@ enum Commands {
         /// Startup timeout in seconds
         #[arg(long, default_value_t = 180)]
         timeout: u64,
+        /// Optional path to the agent Gradle directory
+        #[arg(long)]
+        agent_dir: Option<PathBuf>,
+        /// Output machine-readable JSON
+        #[arg(long)]
+        json: bool,
     },
     /// Run declarative YAML scenario suite for a mod repository
     Run {
@@ -144,12 +154,67 @@ async fn main() -> Result<()> {
             }
             Ok(())
         }
-        Commands::BuildAgent { .. }
-        | Commands::Audit { .. }
-        | Commands::Run { .. }
-        | Commands::UpdateSnapshots { .. }
-        | Commands::Init { .. } => {
-            bail!("This subcommand will be enabled in upcoming milestones (currently completing Milestone 1).")
+        Commands::BuildAgent { mc, agent_dir } => {
+            let jars = build_and_cache_agent(&mc, agent_dir.as_deref())?;
+            println!("Built and cached mc-test-agent for Minecraft {mc}:");
+            println!("  Fabric:   {}", jars.fabric.display());
+            println!("  NeoForge: {}", jars.neoforge.display());
+            Ok(())
+        }
+        Commands::Audit {
+            repo,
+            mc,
+            loaders,
+            sides,
+            headed,
+            timeout,
+            agent_dir,
+            json,
+        } => {
+            let opts = AuditOptions {
+                repo_dir: repo,
+                mc_version: mc,
+                loaders,
+                sides,
+                headed,
+                timeout: Duration::from_secs(timeout),
+                wait_ticks: 5,
+                ignore_error_patterns: vec![],
+                agent_dir,
+                echo_logs: cli.verbose,
+            };
+            let report = run_audit(&opts).await?;
+            if json {
+                println!("{}", serde_json::to_string_pretty(&report)?);
+            } else {
+                println!("mc-test audit: {}", report.repo);
+                println!("{}", "=".repeat(64));
+                for r in &report.results {
+                    let badge = if r.passed { "[PASS]" } else { "[FAIL]" };
+                    println!(
+                        "{badge} {:<8} {:<6} | mixins={} | mods={} | errors={} | {:.1}s",
+                        r.loader,
+                        r.side,
+                        if r.mixin_audit_ok { "ok" } else { "FAIL" },
+                        r.loaded_mods.len(),
+                        r.unexpected_errors.len(),
+                        r.duration_ms as f64 / 1000.0
+                    );
+                    if let Some(reason) = &r.failure_reason {
+                        println!("       -> {reason}");
+                    }
+                    for err in &r.unexpected_errors {
+                        println!("       [{}] {}: {}", err.level, err.logger, err.message);
+                    }
+                }
+            }
+            if !report.passed {
+                std::process::exit(1);
+            }
+            Ok(())
+        }
+        Commands::Run { .. } | Commands::UpdateSnapshots { .. } | Commands::Init { .. } => {
+            bail!("This subcommand will be enabled in Milestone 4.")
         }
     }
 }

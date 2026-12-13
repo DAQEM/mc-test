@@ -1,5 +1,22 @@
+pub mod agent_builder;
+pub mod audit;
 pub mod doctor;
+pub mod gradle_launcher;
 pub mod paths;
+pub mod process;
+pub mod rpc_client;
+pub mod sandbox;
+pub mod watcher;
 
+pub use agent_builder::{build_and_cache_agent, ensure_agent_jar, BuiltAgentJars};
+pub use audit::{run_audit, AuditOptions, AuditReport, AuditTargetResult};
 pub use doctor::{run_doctor, CheckItem, CheckStatus, DoctorReport};
-pub use paths::{agent_cache_dir, agent_jar_path, cache_root, runtime_cache_dir};
+pub use gradle_launcher::{
+    detect_subproject, launch_gradle_instance, GradleLaunchConfig, RunningInstance,
+};
+pub use paths::{
+    agent_cache_dir, agent_jar_path, cache_root, find_agent_project_dir, runtime_cache_dir,
+};
+pub use process::ManagedProcess;
+pub use rpc_client::RpcClient;
+pub use sandbox::{allocate_free_port, generate_rpc_token, Sandbox};
