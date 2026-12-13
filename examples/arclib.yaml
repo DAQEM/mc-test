@@ -1,0 +1,64 @@
+# Reference scenario template for ArcLib 26.3 (Fabric & NeoForge)
+name: arclib_reference
+topology:
+  server: true
+  clients: [alice]
+
+setup:
+  - server.audit_mixins: {}
+  - client.alice.audit_mixins: {}
+  - client.alice.connect: {}
+  - server.run_command: { command: "op alice" }
+  - server.wait_ticks: { ticks: 10 }
+
+cases:
+  - name: jump_action_grants_feather_and_syncs_inventory
+    steps:
+      - server.player.clear_inventory: { name: alice }
+      - server.player.set_gamemode: { name: alice, mode: survival }
+      - server.world.fill: { from: [-4, 3, -4], to: [4, 3, 4], block: "minecraft:stone" }
+      - server.player.teleport: { name: alice, pos: [0.5, 4.0, 0.5], yaw: 0.0, pitch: 0.0 }
+      - client.alice.wait_ticks: { ticks: 5 }
+      - client.alice.input.move: { jump: true, ticks: 6 }
+      - wait_until:
+          timeout_ticks: 30
+          interval_ticks: 2
+          actor: server
+          call:
+            server.player.query: { name: alice, save_as: srv_p }
+          expr: "srv_p.inventory contains 'minecraft:feather'"
+      - client.alice.wait_ticks: { ticks: 4 }
+      - client.alice.player.query: { save_as: cli_p }
+      - assert:
+          expr: "cli_p.inventory contains 'minecraft:feather'"
+
+  - name: action_screen_keyboard_navigation_and_visual_regression
+    steps:
+      - server.world.set_time: { time: 6000 }
+      - server.world.set_weather: { weather: "clear" }
+      - server.player.teleport: { name: alice, pos: [0.5, 4.0, 0.5], yaw: 0.0, pitch: 90.0 }
+      - client.alice.input.look: { yaw: 0.0, pitch: 90.0 }
+      - client.alice.wait_ticks: { ticks: 4 }
+      - client.alice.chat.send: { message: "/arc screen action test:feather_on_jump" }
+      - wait_until:
+          timeout_ticks: 30
+          interval_ticks: 2
+          actor: client.alice
+          call:
+            client.alice.screen.inspect: { save_as: screen1 }
+          expr: "screen1.open == true && screen1.class_name == 'com.daqem.arc.client.gui.action.ActionScreen'"
+      - client.alice.wait_ticks: { ticks: 4 }
+      - client.alice.screenshot: { name: "action_screen_p1", snapshot: true, max_dssim: 0.02 }
+      - client.alice.input.key: { key: "key.keyboard.right", action: "tap", hold_ticks: 1 }
+      - client.alice.wait_ticks: { ticks: 4 }
+      - client.alice.screenshot: { name: "action_screen_p2", must_differ_from: "action_screen_p1" }
+      - client.alice.screen.close: {}
+
+  - name: datapack_reload_and_i18n
+    steps:
+      - client.alice.i18n.get: { key: "arc.screen.action", save_as: tr }
+      - assert:
+          expr: "tr.value == 'Action'"
+      - server.datapack.reload: { save_as: reload }
+      - assert:
+          expr: "reload.ok == true"

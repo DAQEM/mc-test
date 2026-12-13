@@ -1,0 +1,45 @@
+# Reference scenario template for YAMLConfig (disk creation, edit + reload, S2C sync, GUI editing)
+name: yamlconfig_e2e
+topology:
+  server: true
+  clients: [alice]
+
+setup:
+  - server.audit_mixins: {}
+  - client.alice.audit_mixins: {}
+  - client.alice.connect: {}
+  - server.run_command: { command: "op alice" }
+  - server.wait_ticks: { ticks: 10 }
+
+cases:
+  - name: default_yaml_files_created_on_boot
+    steps:
+      - fs.assert_exists: { path: "config/yamlconfig/yamlconfig-test-common.yaml", scope: "server", exists: true }
+      - fs.read: { path: "config/yamlconfig/yamlconfig-test-common.yaml", scope: "server", save_as: yaml_file }
+      - assert:
+          expr: "yaml_file.len > 0"
+
+  - name: disk_edit_persists_across_restart_and_syncs_to_client
+    steps:
+      - fs.write:
+          path: "config/yamlconfig/yamlconfig-test-server.yaml"
+          scope: "server"
+          content: "test_int: 42\ntest_bool: true\n"
+      - server.restart: {}
+      - client.alice.disconnect: {}
+      - client.alice.wait_ticks: { ticks: 4 }
+      - client.alice.connect: {}
+      - server.wait_ticks: { ticks: 10 }
+      - ext.yamlconfig.get_value: { actor: client.alice, config: "yamlconfig-test-server", key: "test_int", save_as: synced }
+      - assert:
+          expr: "synced.value == 42"
+
+  - name: config_gui_screen_opens_and_renders
+    steps:
+      - client.alice.chat.send: { message: "/yamlconfig open" }
+      - client.alice.wait_ticks: { ticks: 6 }
+      - client.alice.screen.inspect: { save_as: cfg_screen }
+      - assert:
+          expr: "cfg_screen.open == true"
+      - client.alice.screenshot: { name: "yamlconfig_screen", snapshot: true, max_dssim: 0.015 }
+      - client.alice.screen.close: {}

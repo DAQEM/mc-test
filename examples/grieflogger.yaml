@@ -1,0 +1,54 @@
+# Reference scenario template for GriefLogger (multi-client alice+bob, SQLite DB verification, restart, rollback)
+name: grieflogger_multi_client_rollback
+topology:
+  server: true
+  clients: [alice, bob]
+
+setup:
+  - server.audit_mixins: {}
+  - client.alice.audit_mixins: {}
+  - client.bob.audit_mixins: {}
+  - client.alice.connect: {}
+  - client.bob.connect: {}
+  - server.run_command: { command: "op bob" }
+  - server.world.fill: { from: [-4, 3, -4], to: [4, 3, 4], block: "minecraft:stone" }
+  - server.world.set_block: { pos: [1, 4, 1], block: "minecraft:chest" }
+  - server.player.teleport: { name: alice, pos: [0.5, 4.0, 0.5], yaw: 0.0, pitch: 0.0 }
+  - server.player.teleport: { name: bob, pos: [-2.5, 4.0, 0.5], yaw: 0.0, pitch: 0.0 }
+  - server.wait_ticks: { ticks: 10 }
+
+cases:
+  - name: alice_actions_logged_to_sqlite_and_survive_restart
+    steps:
+      - server.player.set_gamemode: { name: alice, mode: survival }
+      - server.world.set_block: { pos: [0, 4, 2], block: "minecraft:oak_planks" }
+      - server.player.give: { name: alice, item: "minecraft:diamond_axe", count: 1 }
+      - client.alice.input.look: { yaw: 0.0, pitch: 15.0 }
+      - client.alice.input.attack: { hold_ticks: 15 }
+      - client.alice.chat.send: { message: "grieflogger test message" }
+      - server.wait_ticks: { ticks: 10 }
+      - server.restart: {}
+      - sqlite.query:
+          db: "config/grieflogger/grieflogger.db"
+          scope: "server"
+          sql: "SELECT COUNT(*) AS cnt FROM block_history"
+          save_as: db_blocks
+      - assert:
+          expr: "db_blocks.rows[0].cnt >= 1"
+
+  - name: bob_lookup_and_rollback_restores_world
+    steps:
+      - client.bob.disconnect: {}
+      - client.bob.wait_ticks: { ticks: 4 }
+      - client.bob.connect: {}
+      - server.wait_ticks: { ticks: 8 }
+      - server.run_command: { command: "gl lookup user:alice radius:10", as_player: bob, save_as: lookup }
+      - assert:
+          expr: "lookup.success == true"
+      - server.run_command: { command: "gl rollback user:alice radius:10", as_player: bob, save_as: rollback }
+      - assert:
+          expr: "rollback.success == true"
+      - server.wait_ticks: { ticks: 6 }
+      - server.world.get_block: { pos: [0, 4, 2], save_as: restored }
+      - assert:
+          expr: "restored.block == 'minecraft:oak_planks'"
