@@ -46,6 +46,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 
 /**
@@ -98,22 +100,18 @@ public final class ServerRpcHandlers {
             } else {
                 base = server.createCommandSourceStack();
             }
-            CommandSourceStack source = base.withSource(capturing);
+            AtomicBoolean succeeded = new AtomicBoolean(false);
+            AtomicInteger resultCode = new AtomicInteger(0);
+            CommandSourceStack source = base.withSource(capturing).withCallback((ok, value) -> {
+                succeeded.set(ok);
+                resultCode.set(value);
+            });
 
-            boolean success;
-            int resultCode;
-            try {
-                resultCode = server.getCommands().getDispatcher().execute(command, source);
-                success = true;
-            } catch (CommandSyntaxException e) {
-                success = false;
-                resultCode = 0;
-                output.add(e.getMessage());
-            }
+            server.getCommands().performPrefixedCommand(source, command);
 
             JsonObject res = new JsonObject();
-            res.addProperty("success", success);
-            res.addProperty("result", resultCode);
+            res.addProperty("success", succeeded.get());
+            res.addProperty("result", resultCode.get());
             JsonArray outArr = new JsonArray();
             for (String line : output) {
                 outArr.add(line);
