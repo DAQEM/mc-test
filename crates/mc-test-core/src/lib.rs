@@ -5,6 +5,7 @@ pub mod doctor;
 pub mod gradle_launcher;
 pub mod paths;
 pub mod process;
+pub mod production;
 pub mod report;
 pub mod rpc_client;
 pub mod sandbox;
@@ -23,6 +24,10 @@ pub use paths::{
     agent_cache_dir, agent_jar_path, cache_root, find_agent_project_dir, runtime_cache_dir,
 };
 pub use process::ManagedProcess;
+pub use production::{
+    build_http_client, discover_target_mod_jars, launch_production_instance,
+    resolve_mod_dependency, MavenCoord, ProductionLaunchConfig,
+};
 pub use report::{
     print_run_summary, save_failure_bundle, write_json_report, write_junit_xml, CaseReport,
     RunReport, ScenarioReport,

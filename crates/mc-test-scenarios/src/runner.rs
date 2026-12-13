@@ -2,9 +2,10 @@ use anyhow::{anyhow, bail, Context, Result};
 use chrono::Utc;
 use glob::Pattern;
 use mc_test_core::{
-    assert_non_blank_image, compare_or_update_snapshot, compute_dssim, save_failure_bundle,
-    write_json_report, write_junit_xml, CaseReport, DisplayConfig, GradleLaunchConfig, RunReport,
-    ScenarioReport, TestCluster, DEFAULT_IGNORE_PATTERNS,
+    assert_non_blank_image, build_http_client, compare_or_update_snapshot, compute_dssim,
+    discover_target_mod_jars, resolve_mod_dependency, save_failure_bundle, write_json_report,
+    write_junit_xml, CaseReport, DisplayConfig, GradleLaunchConfig, ProductionLaunchConfig,
+    RunReport, ScenarioReport, TestCluster, DEFAULT_IGNORE_PATTERNS,
 };
 use mc_test_protocol::{CapturedError, Loader, Role};
 use regex::Regex;
@@ -311,14 +312,16 @@ async fn start_cluster(
     production_starter: Option<&CustomClusterStarter>,
 ) -> Result<TestCluster> {
     if mode == LauncherMode::Production {
-        let starter = production_starter.ok_or_else(|| {
-            anyhow!("Production launcher mode requested, but no production starter was configured")
-        })?;
-        let cluster = starter(loader, config, scen, opts).await?;
-        for (src_rel, dst_rel) in &config.fixtures {
-            cluster.sandbox.copy_fixture(&suite_dir.join(src_rel), Path::new(dst_rel))?;
+        if let Some(starter) = production_starter {
+            let cluster = starter(loader, config, scen, opts).await?;
+            for (src_rel, dst_rel) in &config.fixtures {
+                cluster
+                    .sandbox
+                    .copy_fixture(&suite_dir.join(src_rel), Path::new(dst_rel))?;
+            }
+            return Ok(cluster);
         }
-        return Ok(cluster);
+        return start_production_cluster(loader, config, scen, suite_dir, opts).await;
     }
 
     let mut cluster = TestCluster::new(loader, &format!("run-{}-{}", loader, scen.name))?;
@@ -365,6 +368,127 @@ async fn start_cluster(
     }
 
     Ok(cluster)
+}
+
+async fn start_production_cluster(
+    loader: Loader,
+    config: &SuiteConfig,
+    scen: &ScenarioSpec,
+    suite_dir: &Path,
+    opts: &RunOptions,
+) -> Result<TestCluster> {
+    let mut cluster = TestCluster::new(loader, &format!("prod-{}-{}", loader, scen.name))?;
+    for (src_rel, dst_rel) in &config.fixtures {
+        cluster
+            .sandbox
+            .copy_fixture(&suite_dir.join(src_rel), Path::new(dst_rel))?;
+    }
+
+    let explicit_jar = match loader {
+        Loader::Fabric => config.launcher.fabric_jar.as_deref(),
+        Loader::NeoForge => config.launcher.neoforge_jar.as_deref(),
+    };
+    let include_testmod = match loader {
+        Loader::Fabric => config
+            .launcher
+            .fabric_project
+            .as_deref()
+            .map(|p| p.contains("testmod"))
+            .unwrap_or(true),
+        Loader::NeoForge => config
+            .launcher
+            .neoforge_project
+            .as_deref()
+            .map(|p| p.contains("testmod"))
+            .unwrap_or(true),
+    };
+
+    let mut mod_jars =
+        discover_target_mod_jars(&opts.repo_dir, loader, explicit_jar, include_testmod)?;
+
+    let http = build_http_client()?;
+    let mut dep_specs: Vec<String> = config.launcher.extra_mods.clone();
+    if let Some(loader_specific) = config.launcher.loader_extra_mods.get(&loader) {
+        dep_specs.extend(loader_specific.iter().cloned());
+    }
+    for spec in &dep_specs {
+        let resolved =
+            resolve_mod_dependency(&http, spec, &opts.repo_dir, &config.launcher.maven_repos)
+                .await?;
+        mod_jars.extend(resolved);
+    }
+
+    let repo_props = read_gradle_properties(&opts.repo_dir);
+    let fabric_loader_version = config
+        .launcher
+        .fabric_loader_version
+        .clone()
+        .or_else(|| repo_props.get("fabric_loader_version").cloned());
+    let neoforge_version = config
+        .launcher
+        .neoforge_version
+        .clone()
+        .or_else(|| repo_props.get("neoforge_version").cloned());
+
+    let timeout = Duration::from_secs(config.startup_timeout_secs);
+
+    if scen.topology.server {
+        let mut srv_cfg = ProductionLaunchConfig::new(
+            loader,
+            Role::Server,
+            &config.mc_version,
+            mod_jars.clone(),
+        );
+        srv_cfg.fabric_loader_version = fabric_loader_version.clone();
+        srv_cfg.neoforge_version = neoforge_version.clone();
+        srv_cfg.agent_dir = opts.agent_dir.clone();
+        srv_cfg.server_properties = config.server_properties.clone();
+        srv_cfg.startup_timeout = timeout;
+        srv_cfg.echo_logs = opts.echo_logs;
+        cluster.start_production_server(srv_cfg).await?;
+    }
+
+    let dcfg = DisplayConfig {
+        headed: opts.headed,
+        backend: config.launcher.backend,
+        ..DisplayConfig::default()
+    };
+
+    for client_name in &scen.topology.clients {
+        let mut cli_cfg = ProductionLaunchConfig::new(
+            loader,
+            Role::Client,
+            &config.mc_version,
+            mod_jars.clone(),
+        );
+        cli_cfg.fabric_loader_version = fabric_loader_version.clone();
+        cli_cfg.neoforge_version = neoforge_version.clone();
+        cli_cfg.agent_dir = opts.agent_dir.clone();
+        cli_cfg.username = Some(client_name.clone());
+        cli_cfg.startup_timeout = timeout;
+        cli_cfg.echo_logs = opts.echo_logs;
+        cluster
+            .start_production_client(client_name.clone(), cli_cfg, &dcfg)
+            .await?;
+    }
+
+    Ok(cluster)
+}
+
+fn read_gradle_properties(repo_dir: &Path) -> HashMap<String, String> {
+    let mut map = HashMap::new();
+    if let Ok(raw) = std::fs::read_to_string(repo_dir.join("gradle.properties")) {
+        for line in raw.lines() {
+            let trimmed = line.trim();
+            if trimmed.is_empty() || trimmed.starts_with('#') {
+                continue;
+            }
+            if let Some((k, v)) = trimmed.split_once('=') {
+                map.insert(k.trim().to_string(), v.trim().to_string());
+            }
+        }
+    }
+    map
 }
 
 struct ExecContext {

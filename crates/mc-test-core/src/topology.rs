@@ -7,7 +7,14 @@ use tracing::info;
 
 use crate::display::{DisplayConfig, DisplaySession};
 use crate::gradle_launcher::{launch_gradle_instance, GradleLaunchConfig, RunningInstance};
+use crate::production::{launch_production_instance, ProductionLaunchConfig};
 use crate::sandbox::{allocate_free_port, Sandbox};
+
+#[derive(Clone)]
+enum ServerLaunchTemplate {
+    Gradle(GradleLaunchConfig),
+    Production(ProductionLaunchConfig),
+}
 
 /// A running client paired with its virtual display session.
 pub struct RunningClient {
@@ -23,7 +30,7 @@ pub struct TestCluster {
     pub sandbox: Sandbox,
     pub server: Option<RunningInstance>,
     pub clients: BTreeMap<String, RunningClient>,
-    server_config_template: Option<GradleLaunchConfig>,
+    server_config_template: Option<ServerLaunchTemplate>,
     server_game_port: Option<u16>,
 }
 
@@ -66,7 +73,23 @@ impl TestCluster {
 
         let inst = launch_gradle_instance(&cfg, &self.sandbox, "server").await?;
         self.server_game_port = Some(game_port);
-        self.server_config_template = Some(cfg);
+        self.server_config_template = Some(ServerLaunchTemplate::Gradle(cfg));
+        self.server = Some(inst);
+        Ok(())
+    }
+
+    pub async fn start_production_server(&mut self, mut cfg: ProductionLaunchConfig) -> Result<()> {
+        let game_port = match cfg.server_game_port.or(self.server_game_port) {
+            Some(p) => p,
+            None => allocate_free_port()?,
+        };
+        cfg.role = Role::Server;
+        cfg.loader = self.loader;
+        cfg.server_game_port = Some(game_port);
+
+        let inst = launch_production_instance(&cfg, &self.sandbox, "server").await?;
+        self.server_game_port = Some(game_port);
+        self.server_config_template = Some(ServerLaunchTemplate::Production(cfg));
         self.server = Some(inst);
         Ok(())
     }
@@ -79,7 +102,11 @@ impl TestCluster {
             .clone()
             .ok_or_else(|| anyhow::anyhow!("Cannot restart server: no server was started"))?;
 
-        info!("Restarting {} server while preserving sandbox {}", self.loader, self.sandbox.server_dir().display());
+        info!(
+            "Restarting {} server while preserving sandbox {}",
+            self.loader,
+            self.sandbox.server_dir().display()
+        );
 
         if let Some(srv) = self.server.take() {
             srv.shutdown().await?;
@@ -87,8 +114,40 @@ impl TestCluster {
         // Small pause to ensure file locks (session.lock / SQLite) are fully released by the OS.
         tokio::time::sleep(Duration::from_millis(300)).await;
 
-        let inst = launch_gradle_instance(&template, &self.sandbox, "server").await?;
+        let inst = match &template {
+            ServerLaunchTemplate::Gradle(cfg) => {
+                launch_gradle_instance(cfg, &self.sandbox, "server").await?
+            }
+            ServerLaunchTemplate::Production(cfg) => {
+                launch_production_instance(cfg, &self.sandbox, "server").await?
+            }
+        };
         self.server = Some(inst);
+        Ok(())
+    }
+
+    pub async fn start_production_client(
+        &mut self,
+        name: impl Into<String>,
+        mut cfg: ProductionLaunchConfig,
+        display_cfg: &DisplayConfig,
+    ) -> Result<()> {
+        let name = name.into();
+        let display = DisplaySession::acquire(display_cfg)?;
+        cfg.role = Role::Client;
+        cfg.loader = self.loader;
+        cfg.username = Some(cfg.username.unwrap_or_else(|| name.clone()));
+        cfg.extra_env.extend(display.env_vars().iter().cloned());
+
+        let inst = launch_production_instance(&cfg, &self.sandbox, &name).await?;
+        self.clients.insert(
+            name.clone(),
+            RunningClient {
+                name,
+                instance: inst,
+                _display: display,
+            },
+        );
         Ok(())
     }
 
