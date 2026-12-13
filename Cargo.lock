@@ -1514,7 +1514,9 @@ name = "mc-test-scenarios"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "chrono",
  "glob",
+ "hex",
  "mc-test-core",
  "mc-test-protocol",
  "regex",
@@ -1522,6 +1524,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_yaml",
+ "tempfile",
  "thiserror",
  "tokio",
  "tracing",
