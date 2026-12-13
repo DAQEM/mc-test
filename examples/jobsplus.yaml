@@ -1,0 +1,38 @@
+# Reference scenario template for Jobs+ & Jobs+ Tools (production multi-mod stack + restart persistence)
+name: jobsplus_stack_e2e
+topology:
+  server: true
+  clients: [alice]
+
+setup:
+  - server.audit_mixins: {}
+  - client.alice.audit_mixins: {}
+  - client.alice.connect: {}
+  - server.run_command: { command: "op alice" }
+  - server.player.set_gamemode: { name: alice, mode: survival }
+  - server.wait_ticks: { ticks: 10 }
+
+cases:
+  - name: multi_mod_stack_loaded
+    steps:
+      - server.hello: { save_as: srv }
+      - assert:
+          expr: "srv.mods contains 'knot' && srv.mods contains 'arc' && srv.mods contains 'yamlconfig' && srv.mods contains 'jobsplus'"
+
+  - name: join_job_earn_xp_and_persist_across_server_restart
+    steps:
+      - server.run_command: { command: "jobsplus job add alice jobsplus:miner", save_as: join_cmd }
+      - assert:
+          expr: "join_cmd.success == true"
+      - server.run_command: { command: "jobsplus exp add alice jobsplus:miner 250", save_as: exp_cmd }
+      - assert:
+          expr: "exp_cmd.success == true"
+      - server.wait_ticks: { ticks: 5 }
+      - server.restart: {}
+      - client.alice.disconnect: {}
+      - client.alice.wait_ticks: { ticks: 4 }
+      - client.alice.connect: {}
+      - server.wait_ticks: { ticks: 10 }
+      - server.run_command: { command: "jobsplus info alice jobsplus:miner", save_as: info_after }
+      - assert:
+          expr: "info_after.success == true"

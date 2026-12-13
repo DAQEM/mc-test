@@ -12,8 +12,6 @@ members = [
 version = "0.1.0"
 edition = "2021"
 license = "Apache-2.0"
-repository = "https://github.com/DAQEM/mc-test"
-authors = ["DAQEM"]
 
 [workspace.dependencies]
 anyhow = "1.0"
@@ -41,7 +39,6 @@ quick-xml = "0.37"
 rusqlite = { version = "0.34", features = ["bundled"] }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "stream"] }
 sha1 = "0.10"
-sha2 = "0.10"
 zip = "2.6"
 nix = { version = "0.29", features = ["signal", "process"] }
 mc-test-protocol = { path = "crates/mc-test-protocol" }

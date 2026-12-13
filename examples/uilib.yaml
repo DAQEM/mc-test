@@ -1,0 +1,44 @@
+# Reference scenario template for UILib (visual regression, scroll, typing, responsive resize)
+name: uilib_components_e2e
+topology:
+  server: true
+  clients: [alice]
+
+setup:
+  - server.audit_mixins: {}
+  - client.alice.audit_mixins: {}
+  - client.alice.connect: {}
+  - server.run_command: { command: "op alice" }
+  - server.world.set_time: { time: 6000 }
+  - server.world.set_weather: { weather: "clear" }
+  - server.world.fill: { from: [-4, 3, -4], to: [4, 3, 4], block: "minecraft:stone" }
+  - server.player.teleport: { name: alice, pos: [0.5, 4.0, 0.5], yaw: 0.0, pitch: 90.0 }
+  - client.alice.input.look: { yaw: 0.0, pitch: 90.0 }
+  - client.alice.wait_ticks: { ticks: 5 }
+
+cases:
+  - name: open_component_gallery_and_verify_snapshot
+    steps:
+      - client.alice.chat.send: { message: "/uilib test" }
+      - client.alice.wait_ticks: { ticks: 6 }
+      - client.alice.screen.inspect: { save_as: screen }
+      - assert:
+          expr: "screen.open == true"
+      - client.alice.screenshot: { name: "uilib_gallery_1280x720", snapshot: true, max_dssim: 0.01 }
+
+  - name: scroll_container_and_editbox_input
+    steps:
+      - client.alice.input.scroll: { delta_y: -3.0, x: 200, y: 120 }
+      - client.alice.wait_ticks: { ticks: 3 }
+      - client.alice.screenshot: { name: "uilib_scrolled", must_differ_from: "uilib_gallery_1280x720" }
+      - client.alice.input.char: { text: "mc-test" }
+      - client.alice.wait_ticks: { ticks: 2 }
+
+  - name: responsive_window_resize_preserves_layout
+    steps:
+      - client.alice.window.resize: { width: 1024, height: 600, save_as: resized }
+      - assert:
+          expr: "resized.gui_width > 0 && resized.gui_height > 0"
+      - client.alice.wait_ticks: { ticks: 4 }
+      - client.alice.screenshot: { name: "uilib_gallery_1024x600", snapshot: true, max_dssim: 0.015 }
+      - client.alice.screen.close: {}

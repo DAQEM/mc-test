@@ -43,3 +43,24 @@ fn bundled_sqlite_works_for_grieflogger_style_queries() {
         .unwrap();
     assert_eq!(count, 1);
 }
+
+#[test]
+fn all_example_scenarios_parse_cleanly() {
+    let examples_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let expected = [
+        "knot.yaml",
+        "arclib.yaml",
+        "uilib.yaml",
+        "yamlconfig.yaml",
+        "itemrestrictions.yaml",
+        "jobsplus.yaml",
+        "grieflogger.yaml",
+    ];
+    for name in expected {
+        let path = examples_dir.join(name);
+        let spec = ScenarioSpec::load(&path)
+            .unwrap_or_else(|e| panic!("Failed to parse {}: {e}", path.display()));
+        assert!(!spec.name.is_empty());
+        assert!(!spec.cases.is_empty());
+    }
+}

@@ -1,0 +1,43 @@
+# Reference scenario template for ItemRestrictions (server denial + zero client desync)
+name: itemrestrictions_e2e
+topology:
+  server: true
+  clients: [alice]
+
+setup:
+  - server.audit_mixins: {}
+  - client.alice.audit_mixins: {}
+  - client.alice.connect: {}
+  - server.player.set_gamemode: { name: alice, mode: survival }
+  - server.world.fill: { from: [-4, 3, -4], to: [4, 3, 4], block: "minecraft:stone" }
+  - server.player.teleport: { name: alice, pos: [0.5, 4.0, 0.5], yaw: 0.0, pitch: 45.0 }
+  - server.wait_ticks: { ticks: 10 }
+
+cases:
+  - name: restricted_block_mining_denied_without_client_desync
+    steps:
+      - server.world.set_block: { pos: [0, 4, 2], block: "minecraft:diamond_ore" }
+      - server.player.clear_inventory: { name: alice }
+      - server.player.give: { name: alice, item: "minecraft:diamond_pickaxe", count: 1 }
+      - client.alice.input.look: { yaw: 0.0, pitch: 15.0 }
+      - client.alice.input.attack: { hold_ticks: 20 }
+      - server.wait_ticks: { ticks: 5 }
+      - server.world.get_block: { pos: [0, 4, 2], save_as: blk }
+      - assert:
+          expr: "blk.block == 'minecraft:diamond_ore'"
+      - server.player.query: { name: alice, save_as: srv_p }
+      - client.alice.player.query: { save_as: cli_p }
+      - assert:
+          expr: "srv_p.inventory.len == cli_p.inventory.len"
+
+  - name: restricted_item_use_denied_cleanly
+    steps:
+      - server.player.clear_inventory: { name: alice }
+      - server.player.give: { name: alice, item: "minecraft:ender_pearl", count: 1 }
+      - client.alice.wait_ticks: { ticks: 4 }
+      - client.alice.input.use_item: { hold_ticks: 2 }
+      - server.wait_ticks: { ticks: 6 }
+      - server.player.query: { name: alice, save_as: srv_after }
+      - client.alice.player.query: { save_as: cli_after }
+      - assert:
+          expr: "srv_after.inventory contains 'minecraft:ender_pearl' && cli_after.inventory contains 'minecraft:ender_pearl'"

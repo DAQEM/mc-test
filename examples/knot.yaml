@@ -1,0 +1,38 @@
+# Reference scenario template for Knot (dual-loader parity: Fabric & NeoForge)
+# Pair with a `knot-test` McTestExtension exposing `ext.knot.event_counts`.
+name: knot_parity
+topology:
+  server: true
+  clients: [alice]
+
+setup:
+  - server.audit_mixins: {}
+  - client.alice.audit_mixins: {}
+  - client.alice.connect: {}
+  - server.run_command: { command: "op alice" }
+  - server.wait_ticks: { ticks: 10 }
+
+cases:
+  - name: knot_loaded_and_services_resolved
+    steps:
+      - server.hello: { save_as: srv }
+      - client.alice.hello: { save_as: cli }
+      - assert:
+          expr: "srv.mods contains 'knot' && cli.mods contains 'knot'"
+
+  - name: server_and_client_events_fire_identically
+    steps:
+      - server.world.set_block: { pos: [2, 4, 2], block: "minecraft:stone" }
+      - server.player.teleport: { name: alice, pos: [0.5, 4.0, 0.5], yaw: 0.0, pitch: 0.0 }
+      - client.alice.input.move: { forward: true, jump: true, ticks: 8 }
+      - server.wait_ticks: { ticks: 5 }
+      - ext.knot.event_counts: { actor: server, save_as: srv_events }
+      - ext.knot.event_counts: { actor: client.alice, save_as: cli_events }
+      - assert:
+          expr: "srv_events.server_tick > 0 && cli_events.client_tick > 0 && srv_events.player_join >= 1"
+
+  - name: networking_s2c_and_c2s_roundtrip
+    steps:
+      - ext.knot.ping_roundtrip: { actor: client.alice, payload: "hello-knot", save_as: pong }
+      - assert:
+          expr: "pong.echo == 'hello-knot'"
