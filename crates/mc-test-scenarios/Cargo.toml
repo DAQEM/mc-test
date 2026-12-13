@@ -1,0 +1,19 @@
+[package]
+name = "mc-test-scenarios"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+thiserror.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_yaml.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+regex.workspace = true
+glob.workspace = true
+rusqlite.workspace = true
+mc-test-protocol.workspace = true
+mc-test-core.workspace = true

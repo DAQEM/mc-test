@@ -1,0 +1,31 @@
+[package]
+name = "mc-test-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+thiserror.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tokio-tungstenite.workspace = true
+futures-util.workspace = true
+tracing.workspace = true
+rand.workspace = true
+hex.workspace = true
+tempfile.workspace = true
+dirs.workspace = true
+regex.workspace = true
+chrono.workspace = true
+image.workspace = true
+dssim.workspace = true
+rgb.workspace = true
+quick-xml.workspace = true
+reqwest.workspace = true
+sha1.workspace = true
+sha2.workspace = true
+zip.workspace = true
+nix.workspace = true
+mc-test-protocol.workspace = true

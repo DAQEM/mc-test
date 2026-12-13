@@ -1,0 +1,18 @@
+/target
+**/*.rs.bk
+*.pdb
+
+# Gradle / Java
+agent/.gradle/
+agent/**/build/
+agent/buildSrc/.gradle/
+agent/buildSrc/build/
+agent/**/runs/
+*.class
+*.log
+
+# Local test outputs & temp
+.mc-test/
+mc-test-results/
+junit*.xml
+.DS_Store

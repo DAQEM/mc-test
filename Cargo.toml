@@ -1,0 +1,49 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/mc-test-protocol",
+    "crates/mc-test-core",
+    "crates/mc-test-scenarios",
+    "crates/mc-test-cli",
+    "crates/mc-test-mcp",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+repository = "https://github.com/DAQEM/mc-test"
+authors = ["DAQEM"]
+
+[workspace.dependencies]
+anyhow = "1.0"
+thiserror = "2.0"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+serde_yaml = "0.9"
+tokio = { version = "1.44", features = ["full"] }
+tokio-tungstenite = "0.26"
+futures-util = "0.3"
+clap = { version = "4.5", features = ["derive"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+rand = "0.9"
+hex = "0.4"
+tempfile = "3.19"
+dirs = "6.0"
+regex = "1.11"
+glob = "0.3"
+chrono = { version = "0.4", features = ["serde"] }
+image = "0.25"
+dssim = "3.4"
+rgb = "0.8"
+quick-xml = "0.37"
+rusqlite = { version = "0.34", features = ["bundled"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "stream"] }
+sha1 = "0.10"
+sha2 = "0.10"
+zip = "2.6"
+nix = { version = "0.29", features = ["signal", "process"] }
+mc-test-protocol = { path = "crates/mc-test-protocol" }
+mc-test-core = { path = "crates/mc-test-core" }
+mc-test-scenarios = { path = "crates/mc-test-scenarios" }
