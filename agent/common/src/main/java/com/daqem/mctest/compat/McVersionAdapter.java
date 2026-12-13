@@ -34,7 +34,7 @@ import java.util.Set;
  * Isolates Minecraft 26.3-specific APIs in one adapter to simplify future 26.x upgrades.
  */
 public final class McVersionAdapter {
-    public static final String MC_VERSION = "26.3";
+    public static final String MC_VERSION = "26.4";
 
     private McVersionAdapter() {}
 

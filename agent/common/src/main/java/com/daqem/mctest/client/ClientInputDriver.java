@@ -38,7 +38,7 @@ public final class ClientInputDriver {
         }
 
         long handle = mc.getWindow().handle();
-        KeyEvent event = new KeyEvent(key.getValue(), key.getValue(), modifiers);
+        KeyEvent event = new KeyEvent(key.getValue(), key.getValue(), modifiers, false);
 
         return switch (action.toLowerCase()) {
             case "press" -> {

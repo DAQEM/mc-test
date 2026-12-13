@@ -8,8 +8,9 @@ DEST_DIR="${HOME}/.gemini/config/skills"
 mkdir -p "$DEST_DIR"
 
 for skill in mc-test-run mc-test-author mc-test-dev; do
-    ln -sfn "$SRC_DIR/$skill" "$DEST_DIR/$skill"
-    echo "Linked $skill -> $DEST_DIR/$skill"
+    rm -rf "$DEST_DIR/$skill"
+    cp -R "$SRC_DIR/$skill" "$DEST_DIR/$skill"
+    echo "Installed $skill -> $DEST_DIR/$skill"
 done
 
 echo "Done. Antigravity will now discover mc-test skills across all workspaces."

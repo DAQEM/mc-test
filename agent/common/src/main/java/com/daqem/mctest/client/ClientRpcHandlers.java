@@ -18,6 +18,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.resolver.ServerAddress;
+import net.minecraft.network.QueryProperties;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.HolderLookup;
@@ -72,7 +73,7 @@ public final class ClientRpcHandlers {
             mc.execute(() -> {
                 try {
                     Screen parent = mc.gui.screen() != null ? mc.gui.screen() : new TitleScreen();
-                    ServerAddress addr = new ServerAddress(finalHost, port);
+                    ServerAddress addr = new ServerAddress(finalHost, port, QueryProperties.EMPTY);
                     ServerData data = new ServerData("mc-test", finalHost + ":" + port, ServerData.Type.OTHER);
                     ConnectScreen.startConnecting(parent, mc, addr, data, false, null);
 

@@ -42,7 +42,7 @@ public final class ScreenInspector {
             obj.addProperty("w", w.getWidth());
             obj.addProperty("h", w.getHeight());
             obj.addProperty("active", w.active);
-            obj.addProperty("visible", w.visible);
+            obj.addProperty("visible", w.isVisible());
             obj.addProperty("focused", w.isFocused());
             arr.add(obj);
         }
@@ -74,7 +74,7 @@ public final class ScreenInspector {
         List<AbstractWidget> widgets = collectWidgets(screen);
         List<AbstractWidget> filtered = new ArrayList<>();
         for (AbstractWidget w : widgets) {
-            if (!w.visible) {
+            if (!w.isVisible()) {
                 continue;
             }
             if (text != null && !text.isEmpty()) {
